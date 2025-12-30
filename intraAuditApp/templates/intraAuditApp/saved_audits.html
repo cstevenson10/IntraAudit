@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Saved Audits{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Saved Audits</h1>
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-secondary">Back to Dashboard</a>
+    </div>
+
+    {% if audits %}
+        <div class="row">
+            {% for audit in audits %}
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-body d-flex flex-column">
+                            <h5 class="card-title">{{ audit.name }}</h5>
+                            <p class="card-text text-muted">
+                                <small>Created: {{ audit.created_at|date:"M d, Y" }} at {{ audit.created_at|time:"g:i A" }}</small>
+                            </p>
+                            <div class="mt-auto">
+                                <button class="btn btn-primary btn-sm view-audit-btn" data-audit-id="{{ audit.id }}">
+                                    View Audit
+                                </button>
+                                <button class="btn btn-danger btn-sm delete-audit-btn" data-audit-id="{{ audit.id }}" data-audit-name="{{ audit.name }}">
+                                    Delete
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info" role="alert">
+            <h4 class="alert-heading">No saved audits yet</h4>
+            <p>You haven't saved any audits yet. Upload PDF files and generate an audit, then save it to your account.</p>
+            <hr>
+            <p class="mb-0">
+                <a href="{% url 'accounts:dashboard' %}" class="alert-link">Go to Dashboard</a> to get started.
+            </p>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Modal for viewing audit details -->
+<div class="modal fade" id="auditModal" tabindex="-1" aria-labelledby="auditModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="auditModalLabel">Audit Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="modal-audit-content">
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="download-audit-csv-btn">Download CSV</button>
+                <button type="button" class="btn btn-primary" id="download-audit-pdf-btn">Download PDF</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        console.log('Saved audits page loaded');
+
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value || '{{ csrf_token }}';
+        let currentAuditData = null;
+
+        console.log('CSRF Token:', csrfToken);
+
+        // View audit button click handler
+        const viewButtons = document.querySelectorAll('.view-audit-btn');
+        console.log('Found view buttons:', viewButtons.length);
+
+        viewButtons.forEach(button => {
+            button.addEventListener('click', async () => {
+                console.log('View button clicked!');
+                const auditId = button.dataset.auditId;
+                console.log('Audit ID:', auditId);
+                await loadAuditDetail(auditId);
+            });
+        });
+
+        // Delete audit button click handler
+        const deleteButtons = document.querySelectorAll('.delete-audit-btn');
+        console.log('Found delete buttons:', deleteButtons.length);
+
+        deleteButtons.forEach(button => {
+            button.addEventListener('click', async () => {
+                console.log('Delete button clicked!');
+                const auditId = button.dataset.auditId;
+                const auditName = button.dataset.auditName;
+
+                if (confirm(`Are you sure you want to delete "${auditName}"?`)) {
+                    await deleteAudit(auditId);
+                }
+            });
+        });
+
+        // Download CSV button
+        document.getElementById('download-audit-csv-btn').addEventListener('click', () => {
+            if (currentAuditData) {
+                downloadAuditAsCSV(currentAuditData);
+            }
+        });
+
+        // Download PDF button
+        document.getElementById('download-audit-pdf-btn').addEventListener('click', () => {
+            if (currentAuditData) {
+                downloadAuditAsPDF(currentAuditData);
+            }
+        });
+
+        async function loadAuditDetail(auditId) {
+            try {
+                const response = await fetch(`/intraAudit/api/audit/${auditId}/`);
+                if (!response.ok) {
+                    throw new Error('Failed to load audit');
+                }
+
+                const data = await response.json();
+                currentAuditData = data.audit.audit_data;
+                displayAuditInModal(data.audit);
+
+                // Show modal
+                const modal = new bootstrap.Modal(document.getElementById('auditModal'));
+                modal.show();
+
+            } catch (error) {
+                console.error('Error loading audit:', error);
+                alert('Failed to load audit details');
+            }
+        }
+
+        function displayAuditInModal(audit) {
+            const modalContent = document.getElementById('modal-audit-content');
+            const modalTitle = document.getElementById('auditModalLabel');
+
+            modalTitle.textContent = audit.name;
+
+            const auditData = audit.audit_data;
+            const unreciprocatedHtml = createMissingTable('Missing Transfers ❓', auditData.unreciprocated);
+            const mismatchedHtml = createMismatchTable('Mismatched Transfers ⚠️', auditData.mismatched);
+            const matchedHtml = createMatchedTable('Matched Transfers ✅', auditData.matched);
+
+            modalContent.innerHTML = unreciprocatedHtml + mismatchedHtml + matchedHtml;
+        }
+
+        async function deleteAudit(auditId) {
+            try {
+                const response = await fetch(`/intraAudit/api/audit/${auditId}/delete/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': csrfToken
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to delete audit');
+                }
+
+                const data = await response.json();
+                alert(data.message);
+                location.reload(); // Reload the page to refresh the list
+
+            } catch (error) {
+                console.error('Error deleting audit:', error);
+                alert('Failed to delete audit');
+            }
+        }
+
+        function createMissingTable(title, dataArray) {
+            let tableHtml = `<h3>${title}</h3>`;
+            if (!dataArray || dataArray.length === 0) {
+                return tableHtml + '<p>None found.</p>';
+            }
+            tableHtml += `
+                <table class="table table-striped table-hover">
+                    <thead>
+                        <tr>
+                            <th>Reporting Store</th>
+                            <th>Target Store</th>
+                            <th>Direction</th>
+                            <th>Amount</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${dataArray.map(row => `
+                            <tr>
+                                <td>${row[0]}</td>
+                                <td>${row[1]}</td>
+                                <td>${row[2]}</td>
+                                <td>$${row[3].toFixed(2)}</td>
+                                <td>${row[4]}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            return tableHtml;
+        }
+
+        function createMismatchTable(title, dataArray) {
+            let tableHtml = `<h3>${title}</h3>`;
+            if (!dataArray || dataArray.length === 0) {
+                return tableHtml + '<p>None found.</p>';
+            }
+            tableHtml += `
+                <table class="table table-striped table-hover">
+                    <thead>
+                        <tr>
+                            <th>Store A</th>
+                            <th>Store A Amount</th>
+                            <th>Store A Date</th>
+                            <th>Store A Direction</th>
+                            <th>Store B</th>
+                            <th>Store B Amount</th>
+                            <th>Store B Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${dataArray.map(row => `
+                            <tr>
+                                <td>${row[0]}</td>
+                                <td>$${row[1].toFixed(2)}</td>
+                                <td>${row[2]}</td>
+                                <td>${row[6]}</td>
+                                <td>${row[3]}</td>
+                                <td>$${row[4].toFixed(2)}</td>
+                                <td>${row[5]}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            return tableHtml;
+        }
+
+        function createMatchedTable(title, dataArray) {
+            let tableHtml = `<h3>${title}</h3>`;
+            if (!dataArray || dataArray.length === 0) {
+                return tableHtml + '<p>None found.</p>';
+            }
+            tableHtml += `
+                <table class="table table-striped table-hover">
+                    <thead>
+                        <tr>
+                            <th>Store A</th>
+                            <th>Store A Amount</th>
+                            <th>Store A Date</th>
+                            <th>Store A Direction</th>
+                            <th>Store B</th>
+                            <th>Store B Amount</th>
+                            <th>Store B Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${dataArray.map(row => `
+                            <tr>
+                                <td>${row[0]}</td>
+                                <td>$${row[1].toFixed(2)}</td>
+                                <td>${row[2]}</td>
+                                <td>${row[6]}</td>
+                                <td>${row[3]}</td>
+                                <td>$${row[4].toFixed(2)}</td>
+                                <td>${row[5]}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            return tableHtml;
+        }
+
+        function downloadAuditAsCSV(auditData) {
+            const csvContent = convertAuditToCSV(auditData);
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+
+            link.setAttribute('href', url);
+            link.setAttribute('download', `audit_${new Date().toISOString().split('T')[0]}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function convertAuditToCSV(auditData) {
+            let csv = '';
+
+            // Missing Transfers
+            csv += 'Missing Transfers\n';
+            csv += 'Reporting Store,Target Store,Direction,Amount,Date\n';
+            if (auditData.unreciprocated && auditData.unreciprocated.length > 0) {
+                auditData.unreciprocated.forEach(row => {
+                    csv += `${row[0]},${row[1]},${row[2]},${row[3]},${row[4]}\n`;
+                });
+            }
+            csv += '\n';
+
+            // Mismatched Transfers
+            csv += 'Mismatched Transfers\n';
+            csv += 'Store A,Store A Amount,Store A Date,Store A Direction,Store B,Store B Amount,Store B Date\n';
+            if (auditData.mismatched && auditData.mismatched.length > 0) {
+                auditData.mismatched.forEach(row => {
+                    csv += `${row[0]},${row[1]},${row[2]},${row[6]},${row[3]},${row[4]},${row[5]}\n`;
+                });
+            }
+            csv += '\n';
+
+            // Matched Transfers
+            csv += 'Matched Transfers\n';
+            csv += 'Store A,Store A Amount,Store A Date,Store A Direction,Store B,Store B Amount,Store B Date\n';
+            if (auditData.matched && auditData.matched.length > 0) {
+                auditData.matched.forEach(row => {
+                    csv += `${row[0]},${row[1]},${row[2]},${row[6]},${row[3]},${row[4]},${row[5]}\n`;
+                });
+            }
+
+            return csv;
+        }
+
+        async function downloadAuditAsPDF(auditData) {
+            try {
+                const response = await fetch('/intraAudit/api/download-audit-pdf/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({
+                        audit_data: auditData
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to download PDF');
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.setAttribute('download', `audit_${new Date().toISOString().split('T')[0]}.pdf`);
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+            } catch (error) {
+                console.error('Error downloading PDF:', error);
+                alert('Failed to download PDF');
+            }
+        }
+    });
+</script>
+{% endblock %}

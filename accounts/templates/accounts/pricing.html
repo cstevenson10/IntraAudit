@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ service.service_name }} Pricing{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<div class="container mt-5">
+    <div class="text-center mb-5">
+        <h1>{{ service.service_name }}</h1>
+        <p class="lead">{{ service.service_description }}</p>
+    </div>
+
+    <div class="row justify-content-center">
+        <!-- Loop through each price option for this service -->
+        {% for price in prices %}
+            <div class="col-md-4">
+                <div class="card text-center mb-4">
+                    <div class="card-header">
+                        <h4 class="my-0 fw-normal text-capitalize">{{ price.interval }}ly Plan</h4>
+                    </div>
+                    <div class="card-body">
+                        <h1 class="card-title pricing-card-title">${{ price.price }}<small class="text-muted fw-light">/{{ price.interval }}</small></h1>
+                        <!-- <ul class="list-unstyled mt-3 mb-4">
+                             You can add feature lists here
+                            <li>Feature A</li>
+                            <li>Feature B</li>
+                        </ul> -->
+                        <!-- This button will trigger the Stripe checkout -->
+                        <button type="button" class="w-100 btn btn-lg btn-primary subscribe-btn" data-stripe-price-id="{{ price.stripe_price_id }}">
+                            Subscribe
+                        </button>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <!-- You will need a JS file for this page to handle the checkout -->
+    <script src="{% static 'accounts/js/pricing.js' %}"></script> 
+{% endblock %}

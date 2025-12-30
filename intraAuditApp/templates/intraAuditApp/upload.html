@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Upload PDF Files{% endblock %}
+
+{% block styles %}
+<style>
+    .upload-area {
+        border: 2px dashed #ccc;
+        padding: 20px;
+        text-align: center;
+    }
+    .upload-area label {
+        cursor: pointer;
+    }
+    #loading-spinner {
+        text-align: center;
+        margin-top: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<div class="upload-area">
+    <label for="pdf-upload" class="btn btn-primary">Click to upload your PDF files</label>
+    <input type="file" id="pdf-upload" multiple accept=".pdf" style="display: none;">
+    <p id="file-counter" style="margin-top: 10px; color: #666;">No files selected</p>
+</div>
+
+<div id="loading-spinner" style="display: none;">Processing... ⚙️</div>
+<div id="no-loading-spinner" style="display: none;"><br></div>
+
+<div id="empty-state" style="text-align: center; margin-top: 40px; color: #999;">
+    <p style="font-size: 18px;">Upload PDF files to begin your audit</p>
+    <p style="font-size: 14px;">Select one or more PDF files to compare and analyze transfers</p>
+</div>
+
+<div id="files-section" style="display: none;">
+    <h2>Uploaded Files</h2>
+    <ul id="file-list"></ul>
+</div>
+
+<div id="audit-section" style="display: none;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0">Generated Audit</h2>
+        <div class="btn-group">
+            <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                Save Audit
+            </button>
+            <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="#" id="save-to-account">Save to Account</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="#" id="download-csv">Download as CSV</a></li>
+                <li><a class="dropdown-item" href="#" id="download-pdf">Download as PDF</a></li>
+            </ul>
+        </div>
+    </div>
+    <div id="audit-results"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{% static 'intraAuditApp/js/main.js' %}"></script>
+{% endblock %}
