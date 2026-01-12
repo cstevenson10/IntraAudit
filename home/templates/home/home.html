@@ -3,6 +3,65 @@
 {% block title %}Home{% endblock %}
 
 {% block content %}
-  <h1>Welcome to the Home Page</h1>
-  <p>This is the main landing page of the application.</p>
+<!-- Hero Section -->
+<div class="row justify-content-center mt-5">
+  <div class="col-lg-8 col-xl-7">
+    <div class="card shadow-lg border-0">
+      <div class="card-body p-5">
+        <div class="text-center mb-4">
+          <h1 class="display-4 fw-bold text-primary mb-3">Welcome to IntraAudit</h1>
+          <p class="lead text-muted mb-4">
+            Streamline your audit process with powerful, automated tools designed for efficiency and accuracy.
+          </p>
+        </div>
+
+        <div class="mb-4">
+          <h5 class="fw-semibold mb-3">What is IntraAudit?</h5>
+          <p class="text-secondary">
+            IntraAudit is your comprehensive solution for managing and conducting audits with ease.
+            Upload your documents, leverage our intelligent audit services, and access your saved audits
+            anytime, anywhere. Built for professionals who demand precision and reliability.
+          </p>
+        </div>
+
+        <div class="mb-4">
+          <h5 class="fw-semibold mb-3">Key Features:</h5>
+          <ul class="list-unstyled text-secondary">
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Automated audit processing</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Secure document management</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Access your audits anytime</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Professional-grade tools</li>
+          </ul>
+        </div>
+
+        <div class="text-center mt-5">
+          {% if user.is_authenticated %}
+            <a href="{% url 'accounts:dashboard' %}" class="btn btn-primary btn-lg px-5 py-3">
+              Go to Dashboard
+            </a>
+            <p class="text-muted mt-3 small">View and manage your services</p>
+          {% else %}
+            <a href="{% url 'accounts:signup' %}" class="btn btn-primary btn-lg px-5 py-3 me-2">
+              Get Started
+            </a>
+            <a href="{% url 'accounts:login' %}" class="btn btn-outline-primary btn-lg px-5 py-3">
+              Login
+            </a>
+            <p class="text-muted mt-3 small">Join today and start streamlining your audit process</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Additional Info Section -->
+<div class="row justify-content-center mt-5 mb-5">
+  <div class="col-lg-8 col-xl-7">
+    <div class="text-center text-muted">
+      <p class="mb-2">Trusted by professionals for reliable audit management</p>
+      <p class="small">Questions? <a href="#" class="text-decoration-none">Contact our support team</a></p>
+    </div>
+  </div>
+</div>
 {% endblock %}
